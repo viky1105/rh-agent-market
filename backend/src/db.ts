@@ -79,7 +79,12 @@ function openSqlite(file: string): Db {
 }
 
 async function openPostgres(url: string): Promise<Db> {
-  const pool = new Pool({ connectionString: url, max: 8 });
+  const needsSsl = /supabase\.co|sslmode=require/i.test(url);
+  const pool = new Pool({
+    connectionString: url,
+    max: 8,
+    ssl: needsSsl ? { rejectUnauthorized: false } : undefined,
+  });
   const existing = await pool.query(`select to_regclass('public.users') as name`);
   if (!existing.rows[0]?.name) {
     const migration = fs.readFileSync(postgresMigrationPath(), 'utf8');

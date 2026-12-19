@@ -2,7 +2,7 @@ import http from 'node:http';
 import { WebSocketServer } from 'ws';
 import jwt from 'jsonwebtoken';
 import { createApp } from './app';
-import { assertRealMoneyDisabled, config } from './config';
+import { assertProductionSecrets, assertRealMoneyDisabled, config } from './config';
 import { getDb } from './db';
 import { addSocket } from './hub';
 import { runOrchestrator } from './orchestrator';
@@ -11,6 +11,7 @@ import { matchOpenOrders } from './trading';
 
 async function main() {
   assertRealMoneyDisabled();
+  assertProductionSecrets();
   await getDb();
   const app = createApp();
   const server = http.createServer(app);
@@ -27,7 +28,7 @@ async function main() {
     }
   });
 
-  server.listen(config.port, () => {
+  server.listen(config.port, '0.0.0.0', () => {
     console.log(`Vireo backend listening on ${config.port}. Real-money execution is disabled.`);
   });
 

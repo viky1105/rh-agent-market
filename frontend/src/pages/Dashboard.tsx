@@ -37,7 +37,11 @@ export function DashboardPage() {
     load();
     const token = localStorage.getItem('vireo_token');
     if (!token) return;
-    const socket = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws?token=${token}`);
+    const apiOrigin = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
+    const wsOrigin = apiOrigin
+      ? apiOrigin.replace(/^http/, 'ws')
+      : `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}`;
+    const socket = new WebSocket(`${wsOrigin}/ws?token=${token}`);
     socket.onmessage = () => load();
     return () => socket.close();
   }, []);

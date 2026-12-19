@@ -16,21 +16,14 @@ services:
       PORT: 4000
       JWT_SECRET: ${JWT_SECRET:-dev-only-change-me}
       DATABASE_URL: ${DATABASE_URL:-}
-      QUANT_URL: http://quant:8000
+      QUANT_ENGINE_URL: http://quant:8000
       QUANT_API_KEY: ${QUANT_API_KEY:-dev-quant-key}
       QUANT_DATA_DIR: /quant-data
+      CORS_ORIGIN: "*"
       SEED_DEMO: "true"
       REAL_MONEY_EXECUTION: "false"
+      NODE_ENV: development
     ports:
       - "4000:4000"
     depends_on:
       - quant
-
-  frontend:
-    build:
-      context: .
-      dockerfile: frontend/Dockerfile
-    ports:
-      - "8080:80"
-    depends_on:
-      - backend

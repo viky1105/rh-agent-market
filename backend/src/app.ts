@@ -207,7 +207,8 @@ async function paperEquityCurve(userId: number, starting: number, currentEquity:
 export function createApp() {
   const app = express();
   app.use(helmet({ contentSecurityPolicy: false }));
-  app.use(cors({ origin: true, credentials: true }));
+  const corsOrigin = config.corsOrigin === '*' ? true : config.corsOrigin.split(',').map((value) => value.trim());
+  app.use(cors({ origin: corsOrigin, credentials: true }));
   app.use(express.json({ limit: '1mb' }));
   app.use(
     rateLimit({
@@ -1444,7 +1445,7 @@ export function createApp() {
     }),
   );
 
-  const frontendDist = path.resolve(__dirname, '..', '..', 'frontend', 'dist');
+  const frontendDist = config.frontendDist || path.resolve(__dirname, '..', '..', 'frontend', 'dist');
   if (fs.existsSync(frontendDist)) {
     app.use(express.static(frontendDist));
     app.get('*', (req, res, next) => {

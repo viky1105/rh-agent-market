@@ -8,9 +8,10 @@ export const config = {
   jwtSecret: process.env.JWT_SECRET || 'dev-only-change-me',
   databaseUrl: process.env.DATABASE_URL || '',
   sqlitePath: process.env.SQLITE_PATH || path.join(process.cwd(), 'data', 'vireo.db'),
-  quantUrl: process.env.QUANT_URL || 'http://127.0.0.1:8000',
+  quantUrl: process.env.QUANT_ENGINE_URL || process.env.QUANT_URL || 'http://127.0.0.1:8000',
   quantApiKey: process.env.QUANT_API_KEY || 'dev-quant-key',
   corsOrigin: process.env.CORS_ORIGIN || 'http://localhost:5173',
+  frontendDist: process.env.FRONTEND_DIST || '',
   seedDemo:
     process.env.SEED_DEMO === 'true' ||
     (process.env.SEED_DEMO !== 'false' && process.env.NODE_ENV !== 'production'),
@@ -35,5 +36,20 @@ export function sqliteSchemaPath(): string {
 }
 
 export function postgresMigrationPath(): string {
-  return path.resolve(__dirname, '..', '..', 'supabase', 'migrations', '001_initial_schema.sql');
+  if (process.env.POSTGRES_MIGRATION_PATH) return process.env.POSTGRES_MIGRATION_PATH;
+  const candidates = [
+    path.resolve(__dirname, '..', '..', 'supabase', 'migrations', '001_initial_schema.sql'),
+    '/supabase/migrations/001_initial_schema.sql',
+  ];
+  return candidates.find((file) => fs.existsSync(file)) || candidates[0];
+}
+
+export function assertProductionSecrets(): void {
+  if (process.env.NODE_ENV !== 'production') return;
+  if (!process.env.JWT_SECRET || process.env.JWT_SECRET === 'dev-only-change-me') {
+    throw new Error('JWT_SECRET must be set to a non-default value in production');
+  }
+  if (!process.env.QUANT_API_KEY || process.env.QUANT_API_KEY === 'dev-quant-key') {
+    throw new Error('QUANT_API_KEY must be set to a non-default value in production');
+  }
 }

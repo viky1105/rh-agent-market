@@ -105,10 +105,23 @@ cd frontend && npm run build
 
 ### Railway
 
-1. Create a service from `quant-engine` using `quant-engine/Dockerfile`. Set `QUANT_API_KEY`.
-2. Create a service from the repo root using `backend/Dockerfile`. Set `DATABASE_URL`, `JWT_SECRET`, `QUANT_URL`, and the same `QUANT_API_KEY`.
-3. Health checks: quant `/health`, API `/health`.
-4. Do not set a flag that tries to enable real-money execution. The API will ignore it.
+The lowest-cost layout is two services. The API image builds the frontend and serves it, so a third frontend service is optional.
+
+1. Quant service. Root directory `quant-engine`. Dockerfile `Dockerfile`. Health check `/health`. The process listens on `$PORT`.
+   - Required: `QUANT_API_KEY`
+   - Optional: `PORT` (Railway sets this)
+2. API service. Root directory `/` (repository root). Dockerfile `backend/Dockerfile`. Health check `/health`. The process listens on `$PORT` and serves the UI.
+   - Required: `DATABASE_URL`, `JWT_SECRET`, `QUANT_API_KEY`, `QUANT_ENGINE_URL`
+   - Also accepted: `QUANT_URL` as an alias for `QUANT_ENGINE_URL`
+   - Recommended: `CORS_ORIGIN` set to the public API origin, `NODE_ENV=production`
+   - Optional: `SUPABASE_URL` (documentation only; the API connects with `DATABASE_URL`), `SEED_DEMO=true` on the first boot if the marketplace should be seeded, `SENTRY_DSN`, `PORT`
+3. Apply `supabase/migrations/001_initial_schema.sql` before or during the first API boot. If `users` is missing, the API applies that file itself.
+4. Optional frontend service. Root directory `frontend`. Health check `/health`. Only needed if the UI is hosted separately.
+   - Build-time: `VITE_API_URL` set to the public API origin
+   - API `CORS_ORIGIN` must then include the frontend origin
+5. Do not set a flag that tries to enable real-money execution. The API will ignore it.
+
+`DATABASE_URL` must be the Supabase Postgres URI, including the database password. `SUPABASE_URL` alone is not a database connection string.
 
 ### Vercel
 

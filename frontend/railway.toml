@@ -1,0 +1,13 @@
+# Optional frontend service. Railway root directory: frontend.
+# Prefer serving the frontend from the API service to avoid a third Railway service.
+# If this service is used, set VITE_API_URL at build time to the public API origin
+# and set the API CORS_ORIGIN to this frontend's public origin.
+
+[build]
+builder = "DOCKERFILE"
+dockerfilePath = "Dockerfile"
+
+[deploy]
+healthcheckPath = "/health"
+healthcheckTimeout = 30
+restartPolicyType = "ON_FAILURE"

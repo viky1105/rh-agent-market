@@ -19,7 +19,8 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   if (!headers.has('Content-Type') && init.body) headers.set('Content-Type', 'application/json');
   const auth = token();
   if (auth) headers.set('Authorization', `Bearer ${auth}`);
-  const response = await fetch(path, { ...init, headers });
+  const base = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
+  const response = await fetch(`${base}${path}`, { ...init, headers });
   const body = await response.json().catch(() => ({}));
   if (!response.ok) {
     const message = typeof body?.error === 'string' ? body.error : `Request failed (${response.status})`;
