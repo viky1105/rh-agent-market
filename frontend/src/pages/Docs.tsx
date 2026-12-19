@@ -19,7 +19,7 @@ const SECTIONS = [
   },
   {
     title: 'API reference',
-    body: 'GET /health, GET /health/ready, POST /api/auth/login, GET /api/marketplace, POST /api/agents, POST /api/agents/:id/deploy, POST /api/orders, POST /api/backtests, POST /api/account/emergency-stop. Send Authorization: Bearer <token>. Order writes accept Idempotency-Key.',
+    body: 'GET /health, GET /health/ready, POST /api/auth/wallet/nonce, POST /api/auth/wallet/verify, GET /api/marketplace, POST /api/agents, POST /api/agents/:id/deploy, POST /api/orders, POST /api/backtests, POST /api/account/emergency-stop. Send Authorization: Bearer <token>. Order writes accept Idempotency-Key. Email and password login are disabled.',
   },
 ];
 

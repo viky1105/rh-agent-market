@@ -9,7 +9,7 @@
 - [x] Notifications, wallet, account, subscriptions, developer, documentation
 
 ## Backend
-- [x] JWT email login, optional wallet signature login, RBAC
+- [x] Wallet-only JWT login with nonce and signature verification, RBAC
 - [x] Zod validation, rate limits, idempotency keys, audit logs
 - [x] Risk engine for loss, drawdown, size, exposure, leverage, concentration, frequency, stale prices, balances, halt, and session revocation
 - [x] Paper execution for spot, tokenized stocks, and perps

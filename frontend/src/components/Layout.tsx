@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { NavLink, Outlet } from 'react-router-dom';
 import {
   Activity,
   Bell,
@@ -12,14 +12,13 @@ import {
   FlaskConical,
   History,
   LayoutDashboard,
-  LogOut,
   Menu,
   Settings,
   Store,
   Wallet,
   X,
 } from 'lucide-react';
-import { useAuth } from '../auth';
+import { WalletSession } from './WalletSession';
 
 const NAV = [
   { to: '/app', label: 'Dashboard', icon: LayoutDashboard, end: true },
@@ -41,13 +40,11 @@ const NAV = [
 const MOBILE = NAV.slice(0, 4);
 
 export function Layout() {
-  const { user, logout } = useAuth();
-  const navigate = useNavigate();
   const [open, setOpen] = useState(false);
 
   return (
     <div className="min-h-screen bg-canvas">
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 border-r border-line bg-white lg:flex lg:flex-col">
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 overflow-hidden border-r border-line bg-white lg:flex lg:flex-col">
         <NavLink to="/" className="flex items-center gap-3 px-5 py-5">
           <img src="/logo.jpg" alt="vhand" className="h-9 w-9 rounded-lg object-contain" />
           <div>
@@ -72,18 +69,8 @@ export function Layout() {
             </NavLink>
           ))}
         </nav>
-        <div className="border-t border-line p-4">
-          <div className="truncate text-sm font-medium text-ink">{user?.displayName}</div>
-          <div className="truncate text-xs text-mute">{user?.email}</div>
-          <button
-            className="mt-3 flex items-center gap-2 text-sm text-mute hover:text-ink"
-            onClick={() => {
-              logout();
-              navigate('/');
-            }}
-          >
-            <LogOut size={16} /> Sign out
-          </button>
+        <div className="shrink-0 border-t border-line p-4">
+          <WalletSession />
         </div>
       </aside>
 
@@ -97,7 +84,11 @@ export function Layout() {
             <Menu size={18} />
           </button>
         </header>
-        <div className="border-b border-line bg-white px-4 py-2 text-xs text-mute lg:px-8">
+        <div className="hidden items-center justify-between gap-4 border-b border-line bg-white px-8 py-2 lg:flex">
+          <p className="text-xs text-mute">Paper trading and Robinhood Chain testnet only. Real-money automated execution is disabled.</p>
+          <WalletSession compact />
+        </div>
+        <div className="border-b border-line bg-white px-4 py-2 text-xs text-mute lg:hidden">
           Paper trading and Robinhood Chain testnet only. Real-money automated execution is disabled.
         </div>
         <main className="px-4 py-6 pb-24 lg:px-8 lg:pb-10">
@@ -148,16 +139,9 @@ export function Layout() {
                 </NavLink>
               ))}
             </div>
-            <button
-              className="mt-4 flex items-center gap-2 text-sm text-mute"
-              onClick={() => {
-                logout();
-                setOpen(false);
-                navigate('/');
-              }}
-            >
-              <LogOut size={16} /> Sign out
-            </button>
+            <div className="mt-4 border-t border-line pt-4">
+              <WalletSession />
+            </div>
           </div>
         </div>
       ) : null}

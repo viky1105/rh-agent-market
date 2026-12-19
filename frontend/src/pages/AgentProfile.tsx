@@ -153,7 +153,7 @@ export function AgentProfilePage({ publicView = false }: { publicView?: boolean 
         {!user ? (
           <p className="mt-2 text-sm text-mute">
             <Link className="text-brand" to="/login">
-              Sign in
+              Connect Wallet
             </Link>{' '}
             to subscribe or deploy this agent to paper trading.
           </p>

@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { Wallet, getAddress } from 'ethers';
 import request from 'supertest';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from '../src/app';
@@ -6,14 +7,22 @@ import { getDb } from '../src/db';
 
 const app = createApp();
 
-async function register(email: string) {
-  const response = await request(app).post('/api/auth/register').send({
-    email,
-    password: 'password123',
-    displayName: 'Test User',
+async function walletSession(wallet = Wallet.createRandom()) {
+  const nonce = await request(app).post('/api/auth/wallet/nonce').send({ address: wallet.address });
+  expect(nonce.status).toBe(200);
+  const signature = await wallet.signMessage(nonce.body.message);
+  const verify = await request(app).post('/api/auth/wallet/verify').send({
+    address: wallet.address,
+    signature,
+    nonce: nonce.body.nonce,
   });
-  expect(response.status).toBe(201);
-  return response.body as { token: string; user: { id: number }; portfolioId: number };
+  return { wallet, nonce, signature, verify };
+}
+
+async function register() {
+  const session = await walletSession();
+  expect([200, 201]).toContain(session.verify.status);
+  return session.verify.body as { token: string; user: { id: number }; portfolioId: number; walletAddress: string };
 }
 
 describe('api', () => {
@@ -32,20 +41,102 @@ describe('api', () => {
     expect(denied.status).toBe(401);
   });
 
-  it('registers, logs in, and enforces roles', async () => {
-    const user = await register('user@example.com');
-    const login = await request(app).post('/api/auth/login').send({ email: 'user@example.com', password: 'password123' });
-    expect(login.status).toBe(200);
-    const forbidden = await request(app).get('/api/developer/keys').set('Authorization', `Bearer ${user.token}`);
+  it('disables email login and signs wallets in with a nonce', async () => {
+    const emailLogin = await request(app).post('/api/auth/login').send({ email: 'user@example.com', password: 'password123' });
+    expect(emailLogin.status).toBe(410);
+    const emailRegister = await request(app).post('/api/auth/register').send({
+      email: 'user@example.com',
+      password: 'password123',
+      displayName: 'Test User',
+    });
+    expect(emailRegister.status).toBe(410);
+
+    const wallet = Wallet.createRandom();
+    const checksum = getAddress(wallet.address);
+    const nonce = await request(app).post('/api/auth/wallet/nonce').send({ address: checksum });
+    expect(nonce.status).toBe(200);
+    expect(nonce.body.address).toBe(wallet.address.toLowerCase());
+    expect(nonce.body.message).toContain(checksum);
+    expect(nonce.body.nonce).toHaveLength(32);
+
+    const signature = await wallet.signMessage(nonce.body.message);
+    const created = await request(app).post('/api/auth/wallet/verify').send({
+      address: checksum,
+      signature,
+      nonce: nonce.body.nonce,
+    });
+    expect(created.status).toBe(201);
+    expect(created.body.created).toBe(true);
+    expect(created.body.walletAddress).toBe(wallet.address.toLowerCase());
+    expect(created.body.user.email).toBe(`${wallet.address.toLowerCase()}@wallet.vhand.app`);
+    expect(created.body.token).toBeTruthy();
+
+    const db = await getDb();
+    const user = await db.get<{ id: number; email: string; password_hash: string | null }>(
+      'select id, email, password_hash from users where id = ?',
+      [created.body.user.id],
+    );
+    expect(user?.email).toBe(`${wallet.address.toLowerCase()}@wallet.vhand.app`);
+    expect(user?.password_hash).toBeTruthy();
+    const linked = await db.get<{ address: string; chain_id: number }>(
+      'select address, chain_id from connected_wallets where user_id = ?',
+      [created.body.user.id],
+    );
+    expect(linked?.address).toBe(wallet.address.toLowerCase());
+    expect(Number(linked?.chain_id)).toBe(46630);
+    const portfolio = await db.get<{ cash: string; starting_cash: string }>('select cash, starting_cash from portfolios where id = ?', [
+      created.body.portfolioId,
+    ]);
+    expect(Number(portfolio?.cash)).toBe(100000);
+    expect(Number(portfolio?.starting_cash)).toBe(100000);
+    const profile = await db.get('select id from user_profiles where user_id = ?', [created.body.user.id]);
+    const limits = await db.get('select id from risk_limits where user_id = ?', [created.body.user.id]);
+    expect(profile).toBeTruthy();
+    expect(limits).toBeTruthy();
+
+    const reused = await request(app).post('/api/auth/wallet/verify').send({
+      address: wallet.address,
+      signature,
+      nonce: nonce.body.nonce,
+    });
+    expect(reused.status).toBe(401);
+
+    const againNonce = await request(app).post('/api/auth/wallet/nonce').send({ address: wallet.address });
+    const againSignature = await wallet.signMessage(againNonce.body.message);
+    const returning = await request(app).post('/api/auth/wallet/verify').send({
+      address: wallet.address,
+      signature: againSignature,
+      nonce: againNonce.body.nonce,
+    });
+    expect(returning.status).toBe(200);
+    expect(returning.body.created).toBe(false);
+    expect(returning.body.user.id).toBe(created.body.user.id);
+    expect(returning.body.portfolioId).toBe(created.body.portfolioId);
+
+    const other = Wallet.createRandom();
+    const badNonce = await request(app).post('/api/auth/wallet/nonce').send({ address: wallet.address });
+    const badSignature = await other.signMessage(badNonce.body.message);
+    const rejected = await request(app).post('/api/auth/wallet/verify').send({
+      address: wallet.address,
+      signature: badSignature,
+      nonce: badNonce.body.nonce,
+    });
+    expect(rejected.status).toBe(401);
+
+    const me = await request(app).get('/api/auth/me').set('Authorization', `Bearer ${returning.body.token}`);
+    expect(me.status).toBe(200);
+    expect(me.body.user.walletAddress).toBe(wallet.address.toLowerCase());
+
+    const forbidden = await request(app).get('/api/developer/keys').set('Authorization', `Bearer ${returning.body.token}`);
     expect(forbidden.status).toBe(403);
-    const promoted = await request(app).post('/api/developer/register').set('Authorization', `Bearer ${user.token}`);
+    const promoted = await request(app).post('/api/developer/register').set('Authorization', `Bearer ${returning.body.token}`);
     expect(promoted.status).toBe(200);
-    const keys = await request(app).get('/api/developer/keys').set('Authorization', `Bearer ${user.token}`);
+    const keys = await request(app).get('/api/developer/keys').set('Authorization', `Bearer ${returning.body.token}`);
     expect(keys.status).toBe(200);
   });
 
   it('creates, deploys, and lists an agent', async () => {
-    const user = await register('agent@example.com');
+    const user = await register();
     const created = await request(app)
       .post('/api/agents')
       .set('Authorization', `Bearer ${user.token}`)
@@ -78,7 +169,7 @@ describe('api', () => {
   });
 
   it('paper trades, replays idempotent orders, and rejects oversized risk', async () => {
-    const user = await register('trader@example.com');
+    const user = await register();
     const first = await request(app)
       .post('/api/orders')
       .set('Authorization', `Bearer ${user.token}`)
@@ -114,7 +205,7 @@ describe('api', () => {
   });
 
   it('rebalances a portfolio and honors emergency stop', async () => {
-    const user = await register('rebalance@example.com');
+    const user = await register();
     const created = await request(app)
       .post('/api/portfolios')
       .set('Authorization', `Bearer ${user.token}`)

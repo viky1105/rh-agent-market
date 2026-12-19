@@ -1,83 +1,67 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth';
 
 export function LoginPage() {
-  const { login, register, demo } = useAuth();
+  const { user, wallets, walletsReady, phase, connectError, connectWallet } = useAuth();
   const navigate = useNavigate();
-  const [mode, setMode] = useState<'login' | 'register'>('login');
-  const [email, setEmail] = useState('demo@vhand.app');
-  const [password, setPassword] = useState('DemoPaper123!');
-  const [displayName, setDisplayName] = useState('');
-  const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
 
-  async function onSubmit(event: FormEvent) {
-    event.preventDefault();
-    setBusy(true);
-    setError('');
-    try {
-      if (mode === 'login') await login(email, password);
-      else await register(email, password, displayName || 'New trader');
-      navigate('/app');
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to sign in');
-    } finally {
-      setBusy(false);
-    }
-  }
+  useEffect(() => {
+    if (user) navigate('/app', { replace: true });
+  }, [user, navigate]);
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-canvas px-4">
-      <form onSubmit={onSubmit} className="card w-full max-w-md">
+      <div className="card w-full max-w-md">
         <Link to="/" className="mb-6 flex items-center gap-3">
           <img src="/logo.jpg" alt="vhand" className="h-10 w-10 object-contain" />
           <span className="font-semibold">vhand</span>
         </Link>
-        <h1 className="text-2xl font-semibold">{mode === 'login' ? 'Sign in' : 'Create account'}</h1>
-        <p className="mt-1 text-sm text-mute">Paper workspace. No real funds move from this screen.</p>
-        {mode === 'register' ? (
-          <label className="mt-5 block">
-            <span className="label">Display name</span>
-            <input className="field" value={displayName} onChange={(event) => setDisplayName(event.target.value)} />
-          </label>
+        <h1 className="text-2xl font-semibold">Connect Wallet</h1>
+        <p className="mt-1 text-sm text-mute">
+          Sign in or create a paper-trading account with your wallet. The first signature opens a $100,000 paper portfolio.
+        </p>
+
+        {phase === 'connecting' ? <p className="mt-5 text-sm text-ink">Connecting wallet…</p> : null}
+        {phase === 'signing' ? <p className="mt-5 text-sm text-ink">Sign message in your wallet to continue</p> : null}
+
+        {wallets.length > 0 ? (
+          <div className="mt-5 space-y-2">
+            {wallets.map((wallet) => (
+              <button
+                key={wallet.uuid}
+                className="btn-secondary w-full justify-start"
+                disabled={phase !== 'idle'}
+                onClick={() => void connectWallet(wallet).then(() => navigate('/app')).catch(() => undefined)}
+                type="button"
+              >
+                {wallet.icon ? <img src={wallet.icon} alt="" className="h-5 w-5 rounded" /> : null}
+                {wallet.name}
+              </button>
+            ))}
+          </div>
         ) : null}
-        <label className="mt-4 block">
-          <span className="label">Email</span>
-          <input className="field" type="email" value={email} onChange={(event) => setEmail(event.target.value)} required />
-        </label>
-        <label className="mt-4 block">
-          <span className="label">Password</span>
-          <input className="field" type="password" value={password} onChange={(event) => setPassword(event.target.value)} required />
-        </label>
-        {error ? <p className="mt-3 text-sm text-danger">{error}</p> : null}
-        <button className="btn-primary mt-5 w-full" disabled={busy}>
-          {busy ? 'Working…' : mode === 'login' ? 'Sign in' : 'Create account'}
-        </button>
-        <button
-          type="button"
-          className="btn-secondary mt-3 w-full"
-          disabled={busy}
-          onClick={async () => {
-            setBusy(true);
-            setError('');
-            try {
-              await demo();
-              navigate('/app');
-            } catch (err) {
-              setError(err instanceof Error ? err.message : 'Demo login unavailable');
-            } finally {
-              setBusy(false);
-            }
-          }}
-        >
-          Continue with demo workspace
-        </button>
-        <button type="button" className="mt-4 text-sm text-brand" onClick={() => setMode(mode === 'login' ? 'register' : 'login')}>
-          {mode === 'login' ? 'Need an account?' : 'Already registered?'}
-        </button>
-        <p className="mt-4 text-xs text-mute">Local demo: demo@vhand.app / DemoPaper123!</p>
-      </form>
+
+        {walletsReady && wallets.length === 0 ? (
+          <div className="mt-5 rounded-2xl border border-line bg-white p-4 text-sm text-mute">
+            <p className="font-medium text-ink">No browser wallet detected</p>
+            <p className="mt-2">Install a wallet extension, then refresh this page.</p>
+            <div className="mt-3 flex flex-wrap gap-3">
+              <a className="text-brand" href="https://metamask.io/download/" target="_blank" rel="noreferrer">
+                MetaMask
+              </a>
+              <a className="text-brand" href="https://rabby.io/" target="_blank" rel="noreferrer">
+                Rabby
+              </a>
+            </div>
+          </div>
+        ) : null}
+
+        {!walletsReady && wallets.length === 0 ? <p className="mt-5 text-sm text-mute">Looking for wallets…</p> : null}
+
+        {connectError ? <p className="mt-4 text-sm text-danger">{connectError}</p> : null}
+        <p className="mt-5 text-xs text-mute">Signing proves wallet ownership. It does not authorize a transaction or a withdrawal.</p>
+      </div>
     </div>
   );
 }

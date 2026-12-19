@@ -37,11 +37,14 @@ cd frontend && npm run dev
 
 Open `http://localhost:5173`.
 
-Local demo accounts, created only when the database is empty and demo seeding is enabled:
+Sign-up and login use Connect Wallet only. The app discovers injected wallets with EIP-6963 and falls back to `window.ethereum`. A first successful signature creates the account, links the wallet, and opens a `$100,000` paper portfolio. Returning wallets sign in to the existing account.
 
-- `demo@vhand.app` / `DemoPaper123!`
-- `dev@vhand.app` / `DevPaper123!`
-- `admin@vhand.app` / `AdminPaper123!`
+Auth endpoints:
+
+- `POST /api/auth/wallet/nonce` with `{ "address": "0x..." }`
+- `POST /api/auth/wallet/verify` with `{ "address": "0x...", "signature": "0x...", "nonce": "..." }`
+
+Email and password login are disabled. Demo marketplace rows may still be seeded when `SEED_DEMO=true`, but those accounts are not a product login path.
 
 A unified preview can be served by the API after both builds:
 

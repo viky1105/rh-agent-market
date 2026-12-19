@@ -3,7 +3,9 @@ import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { ArrowRight, ShieldCheck, SlidersHorizontal, Workflow } from 'lucide-react';
 import { api, num } from '../api';
+import { useAuth } from '../auth';
 import { ErrorState, LoadingState, OriginBadge } from '../components/ui';
+import { shortenAddress } from '../wallet';
 
 type Agent = {
   id: number;
@@ -15,6 +17,7 @@ type Agent = {
 };
 
 export function LandingPage() {
+  const { user, walletAddress } = useAuth();
   const [agents, setAgents] = useState<Agent[] | null>(null);
   const [error, setError] = useState('');
 
@@ -32,9 +35,15 @@ export function LandingPage() {
           <span className="text-lg font-semibold">vhand</span>
         </Link>
         <div className="flex items-center gap-3">
-          <Link to="/login" className="text-sm font-medium text-mute hover:text-ink">
-            Sign in
-          </Link>
+          {user ? (
+            <Link to="/app" className="text-sm font-medium text-ink">
+              {walletAddress ? shortenAddress(walletAddress) : 'Open app'}
+            </Link>
+          ) : (
+            <Link to="/login" className="btn-secondary">
+              Connect Wallet
+            </Link>
+          )}
           <Link to="/app/marketplace" className="btn-primary">
             Explore Agents
           </Link>

@@ -7,7 +7,7 @@ import express, { type NextFunction, type Request, type Response } from 'express
 import rateLimit from 'express-rate-limit';
 import helmet from 'helmet';
 import jwt from 'jsonwebtoken';
-import { verifyMessage } from 'ethers';
+import { legacyWalletEmails, normalizeAddress, recoverSigner, walletPlaceholderEmail, walletSignInMessage } from './walletAuth';
 import { z } from 'zod';
 import { config, REAL_MONEY_EXECUTION_ENABLED } from './config';
 import { flag, getDb, json, nowIso, num } from './db';
@@ -102,14 +102,105 @@ async function withIdempotency(req: AuthedRequest, res: Response, handler: () =>
   return res.status(result.status).json(result.body);
 }
 
-function publicUser(user: Record<string, unknown>) {
+function publicUser(user: Record<string, unknown>, walletAddress?: string | null) {
   return {
     id: Number(user.id),
     email: String(user.email),
     role: String(user.role),
     displayName: String(user.display_name),
     emergencyStop: flag(user.emergency_stop),
+    walletAddress: walletAddress || null,
   };
+}
+
+async function walletForUser(userId: number): Promise<string | null> {
+  const db = await getDb();
+  const row = await db.get<{ address: string }>(
+    'select address from connected_wallets where user_id = ? order by is_primary desc, id asc limit 1',
+    [userId],
+  );
+  return row?.address ? String(row.address).toLowerCase() : null;
+}
+
+async function findUserByWallet(address: string) {
+  const db = await getDb();
+  const linked = await db.get<Record<string, unknown>>(
+    `select u.* from connected_wallets w
+     join users u on u.id = w.user_id
+     where lower(w.address) = ?
+     order by w.id asc limit 1`,
+    [address],
+  );
+  if (linked) return linked;
+  for (const email of legacyWalletEmails(address)) {
+    const user = await db.get<Record<string, unknown>>('select * from users where email = ?', [email]);
+    if (user) return user;
+  }
+  return undefined;
+}
+
+async function ensureWalletWorkspace(userId: number, address: string) {
+  const db = await getDb();
+  const stamp = nowIso();
+  const profile = await db.get('select id from user_profiles where user_id = ?', [userId]);
+  if (!profile) {
+    await db.run(
+      'insert into user_profiles (user_id, bio, timezone, totp_enabled, created_at, updated_at) values (?, ?, ?, 0, ?, ?)',
+      [userId, '', 'UTC', stamp, stamp],
+    );
+  }
+  const limits = await db.get('select id from risk_limits where user_id = ?', [userId]);
+  if (!limits) {
+    await db.run(
+      `insert into risk_limits (user_id, max_daily_loss, max_drawdown_bps, max_trade_usd, max_asset_exposure_bps, max_leverage, max_concentration_bps, max_trades_per_day, stale_price_ms, updated_at)
+       values (?, '5000', 2000, '25000', 6000, '2', 7000, 40, ?, ?)`,
+      [userId, 48 * 60 * 60 * 1000, stamp],
+    );
+  }
+  let portfolio = await db.get<{ id: number }>('select id from portfolios where user_id = ? order by id asc limit 1', [userId]);
+  if (!portfolio) {
+    const created = await db.run(
+      `insert into portfolios (user_id, name, base_currency, starting_cash, cash, status, automation_paused, created_at, updated_at)
+       values (?, 'Paper portfolio', 'USD', '100000', '100000', 'active', 0, ?, ?)`,
+      [userId, stamp, stamp],
+    );
+    portfolio = { id: created.id };
+  }
+  await db.run(
+    `insert into connected_wallets (user_id, address, chain_id, wallet_type, is_primary, created_at)
+     values (?, ?, 46630, 'injected', 1, ?)
+     on conflict (user_id, address, chain_id) do nothing`,
+    [userId, address, stamp],
+  );
+  return portfolio.id;
+}
+
+async function ensureWalletAccount(address: string) {
+  const db = await getDb();
+  const existing = await findUserByWallet(address);
+  if (existing) {
+    const portfolioId = await ensureWalletWorkspace(Number(existing.id), address);
+    return { user: existing, created: false, portfolioId };
+  }
+
+  const stamp = nowIso();
+  const email = walletPlaceholderEmail(address);
+  let createdId = 0;
+  try {
+    const created = await db.run(
+      'insert into users (email, password_hash, role, display_name, emergency_stop, created_at, updated_at) values (?, ?, ?, ?, 0, ?, ?)',
+      [email, await bcrypt.hash(crypto.randomBytes(32).toString('hex'), 10), 'user', `${address.slice(0, 6)}…${address.slice(-4)}`, stamp, stamp],
+    );
+    createdId = created.id;
+  } catch {
+    const raced = await findUserByWallet(address);
+    if (!raced) throw new Error('Unable to create wallet account');
+    const portfolioId = await ensureWalletWorkspace(Number(raced.id), address);
+    return { user: raced, created: false, portfolioId };
+  }
+  const portfolioId = await ensureWalletWorkspace(createdId, address);
+  const user = await db.get<Record<string, unknown>>('select * from users where id = ?', [createdId]);
+  return { user: user!, created: true, portfolioId };
 }
 
 async function agentPayload(agentId: number) {
@@ -259,88 +350,39 @@ export function createApp() {
 
   const authLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: true, legacyHeaders: false });
 
-  app.post(
-    '/api/auth/register',
-    authLimit,
-    asyncHandler(async (req, res) => {
-      const body = z
-        .object({
-          email: z.string().email(),
-          password: z.string().min(8).max(100),
-          displayName: z.string().min(1).max(80),
-        })
-        .parse(req.body);
-      const db = await getDb();
-      const exists = await db.get('select id from users where email = ?', [body.email.toLowerCase()]);
-      if (exists) return res.status(409).json({ error: 'Email already registered' });
-      const stamp = nowIso();
-      const created = await db.run(
-        'insert into users (email, password_hash, role, display_name, emergency_stop, created_at, updated_at) values (?, ?, ?, ?, 0, ?, ?)',
-        [body.email.toLowerCase(), await bcrypt.hash(body.password, 10), 'user', body.displayName, stamp, stamp],
-      );
-      await db.run(
-        'insert into user_profiles (user_id, bio, timezone, totp_enabled, created_at, updated_at) values (?, ?, ?, 0, ?, ?)',
-        [created.id, '', 'UTC', stamp, stamp],
-      );
-      await db.run(
-        `insert into risk_limits (user_id, max_daily_loss, max_drawdown_bps, max_trade_usd, max_asset_exposure_bps, max_leverage, max_concentration_bps, max_trades_per_day, stale_price_ms, updated_at)
-         values (?, '5000', 2000, '25000', 6000, '2', 7000, 40, ?, ?)`,
-        [created.id, 48 * 60 * 60 * 1000, stamp],
-      );
-      const portfolio = await db.run(
-        `insert into portfolios (user_id, name, base_currency, starting_cash, cash, status, automation_paused, created_at, updated_at)
-         values (?, 'Paper portfolio', 'USD', '100000', '100000', 'active', 0, ?, ?)`,
-        [created.id, stamp, stamp],
-      );
-      await audit(created.id, 'auth.register', 'user', String(created.id), req.ip, {});
-      const user = await db.get<Record<string, unknown>>('select * from users where id = ?', [created.id]);
-      res.status(201).json({ token: sign({ id: created.id, email: body.email.toLowerCase(), role: 'user' }), user: publicUser(user!), portfolioId: portfolio.id });
-    }),
-  );
+  app.post('/api/auth/register', authLimit, (_req, res) => {
+    res.status(410).json({ error: 'Email registration is disabled. Connect a wallet to create an account.' });
+  });
 
-  app.post(
-    '/api/auth/login',
-    authLimit,
-    asyncHandler(async (req, res) => {
-      const body = z.object({ email: z.string().email(), password: z.string().min(1) }).parse(req.body);
-      const db = await getDb();
-      const user = await db.get<Record<string, unknown>>('select * from users where email = ?', [body.email.toLowerCase()]);
-      if (!user || !user.password_hash || !(await bcrypt.compare(body.password, String(user.password_hash)))) {
-        return res.status(401).json({ error: 'Invalid email or password' });
-      }
-      await audit(Number(user.id), 'auth.login', 'user', String(user.id), req.ip, {});
-      res.json({ token: sign({ id: Number(user.id), email: String(user.email), role: String(user.role) }), user: publicUser(user) });
-    }),
-  );
+  app.post('/api/auth/login', authLimit, (_req, res) => {
+    res.status(410).json({ error: 'Email login is disabled. Connect a wallet to sign in.' });
+  });
 
-  app.post(
-    '/api/auth/demo',
-    authLimit,
-    asyncHandler(async (_req, res) => {
-      if (!config.seedDemo) return res.status(404).json({ error: 'Demo login is disabled' });
-      const db = await getDb();
-      const user = await db.get<Record<string, unknown>>('select * from users where email = ?', ['demo@vhand.app']);
-      if (!user) return res.status(503).json({ error: 'Demo workspace is still seeding' });
-      res.json({ token: sign({ id: Number(user.id), email: String(user.email), role: String(user.role) }), user: publicUser(user) });
-    }),
-  );
+  app.post('/api/auth/demo', authLimit, (_req, res) => {
+    res.status(410).json({ error: 'Demo password login is disabled. Connect a wallet to sign in.' });
+  });
 
   app.post(
     '/api/auth/wallet/nonce',
     authLimit,
     asyncHandler(async (req, res) => {
       const body = z.object({ address: z.string().regex(/^0x[0-9a-fA-F]{40}$/) }).parse(req.body);
+      let address = '';
+      try {
+        address = normalizeAddress(body.address);
+      } catch {
+        return res.status(400).json({ error: 'Invalid wallet address' });
+      }
       const nonce = crypto.randomBytes(16).toString('hex');
       const db = await getDb();
       const expires = new Date(Date.now() + 10 * 60_000).toISOString();
       await db.run('insert into auth_nonces (address, nonce, expires_at, used, created_at) values (?, ?, ?, 0, ?)', [
-        body.address.toLowerCase(),
+        address,
         nonce,
         expires,
         nowIso(),
       ]);
-      const message = `vhand wants you to sign in with your wallet\nAddress: ${body.address}\nNonce: ${nonce}\nChain ID: 46630`;
-      res.json({ nonce, message, expiresAt: expires });
+      res.json({ nonce, address, message: walletSignInMessage(address, nonce), expiresAt: expires });
     }),
   );
 
@@ -355,45 +397,37 @@ export function createApp() {
           nonce: z.string().min(8),
         })
         .parse(req.body);
+      let address = '';
+      try {
+        address = normalizeAddress(body.address);
+      } catch {
+        return res.status(400).json({ error: 'Invalid wallet address' });
+      }
       const db = await getDb();
-      const row = await db.get<Record<string, unknown>>('select * from auth_nonces where nonce = ? and address = ?', [
-        body.nonce,
-        body.address.toLowerCase(),
-      ]);
+      const row = await db.get<Record<string, unknown>>('select * from auth_nonces where nonce = ? and address = ?', [body.nonce, address]);
       if (!row || flag(row.used) || Date.parse(String(row.expires_at)) < Date.now()) {
         return res.status(401).json({ error: 'Nonce is invalid or expired' });
       }
-      const message = `vhand wants you to sign in with your wallet\nAddress: ${body.address}\nNonce: ${body.nonce}\nChain ID: 46630`;
+      const message = walletSignInMessage(address, body.nonce);
       let recovered = '';
       try {
-        recovered = verifyMessage(message, body.signature);
+        recovered = recoverSigner(message, body.signature);
       } catch {
         return res.status(401).json({ error: 'Signature could not be verified' });
       }
-      if (recovered.toLowerCase() !== body.address.toLowerCase()) return res.status(401).json({ error: 'Signature does not match address' });
-      await db.run('update auth_nonces set used = 1 where id = ?', [Number(row.id)]);
-      const email = `${body.address.toLowerCase()}@wallet.vhand.local`;
-      let user = await db.get<Record<string, unknown>>('select * from users where email = ?', [email]);
-      if (!user) {
-        const stamp = nowIso();
-        const created = await db.run(
-          'insert into users (email, password_hash, role, display_name, emergency_stop, created_at, updated_at) values (?, null, ?, ?, 0, ?, ?)',
-          [email, 'user', body.address.slice(0, 10), stamp, stamp],
-        );
-        await db.run(
-          `insert into portfolios (user_id, name, base_currency, starting_cash, cash, status, automation_paused, created_at, updated_at)
-           values (?, 'Paper portfolio', 'USD', '100000', '100000', 'active', 0, ?, ?)`,
-          [created.id, stamp, stamp],
-        );
-        user = await db.get<Record<string, unknown>>('select * from users where id = ?', [created.id]);
-      }
-      await db.run(
-        `insert into connected_wallets (user_id, address, chain_id, wallet_type, is_primary, created_at)
-         values (?, ?, 46630, 'injected', 1, ?)
-         on conflict (user_id, address, chain_id) do nothing`,
-        [Number(user!.id), body.address.toLowerCase(), nowIso()],
-      );
-      res.json({ token: sign({ id: Number(user!.id), email: String(user!.email), role: String(user!.role) }), user: publicUser(user!) });
+      if (recovered !== address) return res.status(401).json({ error: 'Signature does not match address' });
+      await db.run('update auth_nonces set used = 1 where id = ? and used = 0', [Number(row.id)]);
+      const account = await ensureWalletAccount(address);
+      await audit(Number(account.user.id), account.created ? 'auth.wallet_signup' : 'auth.wallet_login', 'user', String(account.user.id), req.ip, {
+        address,
+      });
+      res.status(account.created ? 201 : 200).json({
+        token: sign({ id: Number(account.user.id), email: String(account.user.email), role: String(account.user.role) }),
+        user: publicUser(account.user, address),
+        portfolioId: account.portfolioId,
+        created: account.created,
+        walletAddress: address,
+      });
     }),
   );
 
@@ -403,7 +437,7 @@ export function createApp() {
     asyncHandler(async (req, res) => {
       const db = await getDb();
       const user = await db.get<Record<string, unknown>>('select * from users where id = ?', [req.user!.id]);
-      res.json({ user: publicUser(user!) });
+      res.json({ user: publicUser(user!, await walletForUser(req.user!.id)) });
     }),
   );
 
@@ -1186,9 +1220,18 @@ export function createApp() {
         .parse(req.body);
       if (body.chainId !== 46630 && body.chainId !== 4663) return res.status(400).json({ error: 'Unsupported chain' });
       const db = await getDb();
+      const address = body.address.toLowerCase();
+      const existing = await db.get<{ id: number }>(
+        'select id from connected_wallets where user_id = ? and address = ? and chain_id = ?',
+        [req.user!.id, address, body.chainId],
+      );
+      if (existing) {
+        const account = await db.get<{ address: string }>('select address from smart_accounts where wallet_id = ?', [existing.id]);
+        return res.json({ walletId: existing.id, smartAccount: account?.address ?? null, deployed: false, note: 'Wallet already linked.' });
+      }
       const created = await db.run(
         'insert into connected_wallets (user_id, address, chain_id, wallet_type, is_primary, created_at) values (?, ?, ?, ?, 1, ?)',
-        [req.user!.id, body.address.toLowerCase(), body.chainId, body.walletType, nowIso()],
+        [req.user!.id, address, body.chainId, body.walletType, nowIso()],
       );
       const salt = crypto.createHash('sha256').update(`${req.user!.id}:${body.address.toLowerCase()}`).digest('hex');
       const predicted = `0x${crypto.createHash('sha256').update(`smart:${salt}`).digest('hex').slice(0, 40)}`;
@@ -1237,7 +1280,7 @@ export function createApp() {
       const db = await getDb();
       const user = await db.get<Record<string, unknown>>('select * from users where id = ?', [req.user!.id]);
       const profile = await db.get('select * from user_profiles where user_id = ?', [req.user!.id]);
-      res.json({ user: publicUser(user!), profile });
+      res.json({ user: publicUser(user!, await walletForUser(req.user!.id)), profile });
     }),
   );
 
@@ -1260,20 +1303,9 @@ export function createApp() {
     }),
   );
 
-  app.post(
-    '/api/account/password',
-    requireAuth,
-    asyncHandler(async (req, res) => {
-      const body = z.object({ currentPassword: z.string(), nextPassword: z.string().min(8) }).parse(req.body);
-      const db = await getDb();
-      const user = await db.get<Record<string, unknown>>('select * from users where id = ?', [req.user!.id]);
-      if (!user?.password_hash || !(await bcrypt.compare(body.currentPassword, String(user.password_hash)))) {
-        return res.status(401).json({ error: 'Current password is incorrect' });
-      }
-      await db.run('update users set password_hash = ?, updated_at = ? where id = ?', [await bcrypt.hash(body.nextPassword, 10), nowIso(), req.user!.id]);
-      res.json({ ok: true });
-    }),
-  );
+  app.post('/api/account/password', requireAuth, (_req, res) => {
+    res.status(410).json({ error: 'Password login is disabled. This account uses wallet authentication.' });
+  });
 
   app.post(
     '/api/account/emergency-stop',
