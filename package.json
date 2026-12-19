@@ -1,0 +1,11 @@
+{
+  "name": "vireo",
+  "private": true,
+  "scripts": {
+    "dev:quant": "cd quant-engine && python3 -m uvicorn app.main:app --host 127.0.0.1 --port 8000",
+    "dev:backend": "cd backend && npm run dev",
+    "dev:frontend": "cd frontend && npm run dev",
+    "build": "cd backend && npm run build && cd ../frontend && npm run build",
+    "test": "cd backend && npm test && cd ../quant-engine && python3 -m pytest -q && cd ../contracts && forge test"
+  }
+}

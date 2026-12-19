@@ -1,3 +1,126 @@
-# New repo
+# Vireo
 
-This repo was created by a Cursor cloud agent.
+Vireo is an AI agent marketplace and portfolio manager for **paper trading** and **Robinhood Chain testnet**. Real-money automated execution is hard-disabled in source. Setting `REAL_MONEY_EXECUTION=true` is ignored.
+
+The product mark is the supplied green check logo. It is stored unchanged at `frontend/public/logo.jpg` and `frontend/public/favicon.jpg`.
+
+## Architecture
+
+| Path | Role |
+| --- | --- |
+| `frontend/` | React, Vite, TypeScript, Tailwind, Framer Motion, Lightweight Charts |
+| `backend/` | Express API, JWT auth, risk engine, paper execution, orchestrator, WebSocket |
+| `quant-engine/` | FastAPI indicators, five strategy templates, backtests, declarative specs |
+| `contracts/` | Foundry smart accounts, session keys, mock tokens, Chainlink adapter |
+| `supabase/migrations/001_initial_schema.sql` | PostgreSQL schema, indexes, and row level security |
+
+Flow: market data → strategy proposal → deterministic risk checks → paper or testnet-simulated fill → portfolio update → execution log.
+
+If `DATABASE_URL` is unset, the API uses SQLite at `backend/data/vireo.db`. PostgreSQL is used when `DATABASE_URL` is set. Private keys and seed phrases are never stored.
+
+## Local setup
+
+Requirements: Node 22, Python 3.12, and optionally Foundry.
+
+```bash
+python3 -m pip install -r quant-engine/requirements.txt
+cd backend && npm install && cd ../frontend && npm install
+```
+
+Start the quant engine, then the API, then the web app:
+
+```bash
+cd quant-engine && python3 -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+cd backend && npm run dev
+cd frontend && npm run dev
+```
+
+Open `http://localhost:5173`.
+
+Local demo accounts, created only when the database is empty and demo seeding is enabled:
+
+- `demo@vireo.app` / `DemoPaper123!`
+- `dev@vireo.app` / `DevPaper123!`
+- `admin@vireo.app` / `AdminPaper123!`
+
+A unified preview can be served by the API after both builds:
+
+```bash
+cd frontend && npm run build
+cd ../backend && npm run build && node dist/index.js
+```
+
+Then open `http://localhost:4000`. Start the quant engine first so marketplace backtests can be stored.
+
+## Environment
+
+See `.env.example`.
+
+| Variable | Purpose |
+| --- | --- |
+| `JWT_SECRET` | Signs API sessions. Change it outside local development. |
+| `DATABASE_URL` | Supabase Postgres URL. Empty means SQLite fallback. |
+| `QUANT_URL` | Quant engine base URL. |
+| `QUANT_API_KEY` | Shared internal key sent as `X-Quant-Api-Key`. |
+| `SEED_DEMO` | `true` seeds the local demo workspace. |
+| `SENTRY_DSN` | Optional. The app runs without it. |
+| `REAL_MONEY_EXECUTION` | Ignored. Live execution stays off. |
+
+## Robinhood Chain
+
+- Testnet chain ID `46630`, RPC `https://rpc.testnet.chain.robinhood.com`, explorer `https://explorer.testnet.chain.robinhood.com`, gas token ETH.
+- Mainnet chain ID `4663`. Mainnet execution is disabled in this app.
+- ERC-4337 EntryPoint v0.7: `0x0000000071727De22E5E9d8BAf0edAc6f37da032`.
+- Testnet does not yet provide the mainnet Chainlink feeds or official stock tokens. Contracts include `MockERC20` and `MockAggregatorV3`. `ChainlinkPriceAdapter` checks availability, staleness, decimals, timestamps, and positive answers.
+
+Deploy only to testnet:
+
+```bash
+cd contracts
+forge test
+forge script script/DeployTestnet.s.sol --rpc-url robinhood_testnet --broadcast
+```
+
+The deploy script reverts unless `block.chainid` is `46630`.
+
+Session keys can trade within approved assets, targets, size, daily spend, allocation, leverage, and expiry. The owner can revoke a session immediately. Agents cannot withdraw ETH or tokens.
+
+## Tests
+
+```bash
+cd backend && npm test
+cd quant-engine && python3 -m pytest -q
+cd contracts && forge test
+cd frontend && npm run build
+```
+
+## Deploy
+
+### Supabase
+
+1. Create a project.
+2. Run `supabase/migrations/001_initial_schema.sql` in the SQL editor.
+3. Copy the Postgres connection string into the API `DATABASE_URL`.
+4. The API uses a privileged database role. Row level security still protects the public Data API: anonymous and signed-in clients can read permitted rows and cannot write through those policies.
+
+### Railway
+
+1. Create a service from `quant-engine` using `quant-engine/Dockerfile`. Set `QUANT_API_KEY`.
+2. Create a service from the repo root using `backend/Dockerfile`. Set `DATABASE_URL`, `JWT_SECRET`, `QUANT_URL`, and the same `QUANT_API_KEY`.
+3. Health checks: quant `/health`, API `/health`.
+4. Do not set a flag that tries to enable real-money execution. The API will ignore it.
+
+### Vercel
+
+1. Set the project root to `frontend`.
+2. Build command `npm run build`, output `dist`.
+3. Proxy `/api`, `/health`, and `/ws` to the Railway API, or set the frontend to call that API origin.
+4. `frontend/vercel.json` keeps client routes on `index.html`.
+
+## Safety
+
+- Paper trading is the default.
+- Live order mode is rejected.
+- The risk engine enforces loss, drawdown, size, exposure, leverage, concentration, frequency, stale prices, balances, emergency stop, and session revocation.
+- Custom strategies are declarative JSON. The quant engine does not use `eval` or `exec`.
+- Backtest, paper, and live figures are labeled separately. Marketplace ranks use backtests.

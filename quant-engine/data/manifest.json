@@ -1,0 +1,125 @@
+{
+  "symbols": {
+    "1d:BTC-USD": {
+      "source": "synthetic",
+      "bars": 1100,
+      "start": 1702598400,
+      "end": 1797552000
+    },
+    "1d:ETH-USD": {
+      "source": "synthetic",
+      "bars": 1100,
+      "start": 1702598400,
+      "end": 1797552000
+    },
+    "1d:SOL-USD": {
+      "source": "synthetic",
+      "bars": 1100,
+      "start": 1702598400,
+      "end": 1797552000
+    },
+    "1d:ARB-USD": {
+      "source": "synthetic",
+      "bars": 1100,
+      "start": 1702598400,
+      "end": 1797552000
+    },
+    "1d:AAPL": {
+      "source": "live",
+      "bars": 1000,
+      "start": 1671805800,
+      "end": 1797604200
+    },
+    "1d:MSFT": {
+      "source": "live",
+      "bars": 1000,
+      "start": 1671805800,
+      "end": 1797604200
+    },
+    "1d:NVDA": {
+      "source": "live",
+      "bars": 1000,
+      "start": 1671805800,
+      "end": 1797604200
+    },
+    "1d:TSLA": {
+      "source": "live",
+      "bars": 1000,
+      "start": 1671805800,
+      "end": 1797604200
+    },
+    "1d:BTC-PERP": {
+      "source": "synthetic",
+      "bars": 1100,
+      "start": 1702598400,
+      "end": 1797552000
+    },
+    "1d:ETH-PERP": {
+      "source": "synthetic",
+      "bars": 1100,
+      "start": 1702598400,
+      "end": 1797552000
+    },
+    "1h:BTC-USD": {
+      "source": "synthetic",
+      "bars": 1000,
+      "start": 1793955600,
+      "end": 1797552000
+    },
+    "1h:ETH-USD": {
+      "source": "synthetic",
+      "bars": 1000,
+      "start": 1793955600,
+      "end": 1797552000
+    },
+    "1h:SOL-USD": {
+      "source": "synthetic",
+      "bars": 1000,
+      "start": 1793955600,
+      "end": 1797552000
+    },
+    "1h:ARB-USD": {
+      "source": "synthetic",
+      "bars": 1000,
+      "start": 1793955600,
+      "end": 1797552000
+    },
+    "1h:AAPL": {
+      "source": "synthetic",
+      "bars": 1000,
+      "start": 1793955600,
+      "end": 1797552000
+    },
+    "1h:MSFT": {
+      "source": "synthetic",
+      "bars": 1000,
+      "start": 1793955600,
+      "end": 1797552000
+    },
+    "1h:NVDA": {
+      "source": "synthetic",
+      "bars": 1000,
+      "start": 1793955600,
+      "end": 1797552000
+    },
+    "1h:TSLA": {
+      "source": "synthetic",
+      "bars": 1000,
+      "start": 1793955600,
+      "end": 1797552000
+    },
+    "1h:BTC-PERP": {
+      "source": "synthetic",
+      "bars": 1000,
+      "start": 1793955600,
+      "end": 1797552000
+    },
+    "1h:ETH-PERP": {
+      "source": "synthetic",
+      "bars": 1000,
+      "start": 1793955600,
+      "end": 1797552000
+    }
+  },
+  "timeframes": {}
+}

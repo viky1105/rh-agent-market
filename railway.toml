@@ -1,0 +1,12 @@
+# Railway service config for the API. Create a second service from quant-engine/Dockerfile.
+# Set DATABASE_URL to the Supabase Postgres connection string in production.
+# Leave REAL_MONEY_EXECUTION unset. The API ignores an attempt to enable it.
+
+[build]
+builder = "DOCKERFILE"
+dockerfilePath = "backend/Dockerfile"
+
+[deploy]
+healthcheckPath = "/health"
+healthcheckTimeout = 30
+restartPolicyType = "ON_FAILURE"

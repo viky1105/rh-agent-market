@@ -1,0 +1,17 @@
+[profile.default]
+src = "src"
+out = "out"
+script = "script"
+test = "test"
+solc = "0.8.24"
+optimizer = true
+optimizer_runs = 200
+evm_version = "cancun"
+fs_permissions = [{ access = "read", path = "./"}]
+
+[rpc_endpoints]
+robinhood_testnet = "https://rpc.testnet.chain.robinhood.com"
+robinhood_mainnet = "https://rpc.mainnet.chain.robinhood.com"
+
+[etherscan]
+robinhood_testnet = { key = "empty", url = "https://explorer.testnet.chain.robinhood.com/api/" }

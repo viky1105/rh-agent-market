@@ -1,0 +1,36 @@
+services:
+  quant:
+    build:
+      context: ./quant-engine
+      dockerfile: Dockerfile
+    environment:
+      QUANT_API_KEY: ${QUANT_API_KEY:-dev-quant-key}
+    ports:
+      - "8000:8000"
+
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    environment:
+      PORT: 4000
+      JWT_SECRET: ${JWT_SECRET:-dev-only-change-me}
+      DATABASE_URL: ${DATABASE_URL:-}
+      QUANT_URL: http://quant:8000
+      QUANT_API_KEY: ${QUANT_API_KEY:-dev-quant-key}
+      QUANT_DATA_DIR: /quant-data
+      SEED_DEMO: "true"
+      REAL_MONEY_EXECUTION: "false"
+    ports:
+      - "4000:4000"
+    depends_on:
+      - quant
+
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    ports:
+      - "8080:80"
+    depends_on:
+      - backend
