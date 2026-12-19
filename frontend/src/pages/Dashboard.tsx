@@ -35,7 +35,7 @@ export function DashboardPage() {
 
   useEffect(() => {
     load();
-    const token = localStorage.getItem('vireo_token');
+    const token = localStorage.getItem('vhand_token');
     if (!token) return;
     const apiOrigin = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
     const wsOrigin = apiOrigin

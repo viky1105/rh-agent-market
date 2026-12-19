@@ -18,7 +18,7 @@ async function register(email: string) {
 
 describe('api', () => {
   beforeAll(async () => {
-    fs.rmSync('/tmp/vireo-backend-test.db', { force: true });
+    fs.rmSync('/tmp/vhand-backend-test.db', { force: true });
     await getDb();
   });
 

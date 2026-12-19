@@ -23,10 +23,10 @@ contract DeployTestnet {
     function run() external {
         require(block.chainid == 46630, "Robinhood Chain testnet only (46630)");
         vm.startBroadcast();
-        new MockERC20("Vireo Mock USD", "mUSD", 6);
-        new MockERC20("Vireo Mock Ether", "mETH", 18);
-        new MockERC20("Vireo Mock Apple", "mAAPL", 18);
-        new MockERC20("Vireo Mock Tesla", "mTSLA", 18);
+        new MockERC20("vhand Mock USD", "mUSD", 6);
+        new MockERC20("vhand Mock Ether", "mETH", 18);
+        new MockERC20("vhand Mock Apple", "mAAPL", 18);
+        new MockERC20("vhand Mock Tesla", "mTSLA", 18);
         MockAggregatorV3 btc = new MockAggregatorV3(8, "MOCK BTC / USD");
         btc.setRound(1, 100_000e8, block.timestamp, 1);
         MockAggregatorV3 aapl = new MockAggregatorV3(8, "MOCK AAPL / USD");

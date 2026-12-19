@@ -3,7 +3,7 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig({
   test: {
     env: {
-      SQLITE_PATH: '/tmp/vireo-backend-test.db',
+      SQLITE_PATH: '/tmp/vhand-backend-test.db',
       SEED_DEMO: 'false',
       JWT_SECRET: 'test-secret',
       NODE_ENV: 'test',

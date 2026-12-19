@@ -1,4 +1,4 @@
--- Vireo initial schema for Supabase PostgreSQL.
+-- vhand initial schema for Supabase PostgreSQL.
 -- The 28 required tables are created first. Supporting tables follow.
 -- Private keys and seed phrases are never stored. Session keys are public
 -- addresses plus spending limits only.
@@ -44,21 +44,6 @@ begin
 end $$;
 
 create schema if not exists private;
-
-create or replace function private.current_user_id()
-returns bigint
-language sql
-stable
-security definer
-set search_path = ''
-as $$
-  select u.id
-  from public.users u
-  where u.auth_user_id = (select auth.uid())
-$$;
-
-revoke all on function private.current_user_id() from public;
-grant execute on function private.current_user_id() to authenticated;
 
 -- 1. users
 create table if not exists public.users (
@@ -580,6 +565,23 @@ grant select on public.users, public.user_profiles, public.connected_wallets, pu
   public.agent_performance, public.subscriptions, public.marketplace_listings, public.execution_logs,
   public.risk_limits, public.notifications, public.audit_logs, public.api_keys, public.billing_events
   to authenticated;
+
+-- Defined after public.users exists. A SQL function body is checked at creation,
+-- so this cannot run before the users table.
+create or replace function private.current_user_id()
+returns bigint
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select u.id
+  from public.users u
+  where u.auth_user_id = (select auth.uid())
+$$;
+
+revoke all on function private.current_user_id() from public;
+grant execute on function private.current_user_id() to authenticated;
 
 drop policy if exists users_select_own on public.users;
 create policy users_select_own on public.users

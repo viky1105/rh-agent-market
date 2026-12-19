@@ -294,7 +294,7 @@ def _fetch_yahoo(symbol: str, limit: int) -> list[Bar] | None:
 
 
 def _http_json(url: str):
-    request = urllib.request.Request(url, headers={"User-Agent": "vireo-quant/0.1", "Accept": "application/json"})
+    request = urllib.request.Request(url, headers={"User-Agent": "vhand-quant/0.1", "Accept": "application/json"})
     with urllib.request.urlopen(request, timeout=8) as response:
         return json.loads(response.read().decode())
 

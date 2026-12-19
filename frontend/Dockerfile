@@ -12,8 +12,8 @@ RUN npm run build
 
 FROM nginx:1.27-alpine
 COPY nginx.conf /etc/nginx/templates/default.conf.template
-COPY docker-entrypoint.sh /docker-entrypoint-vireo.sh
-RUN chmod +x /docker-entrypoint-vireo.sh
+COPY docker-entrypoint.sh /docker-entrypoint-vhand.sh
+RUN chmod +x /docker-entrypoint-vhand.sh
 ENV PORT=80
 EXPOSE 80
-CMD ["/docker-entrypoint-vireo.sh"]
+CMD ["/docker-entrypoint-vhand.sh"]

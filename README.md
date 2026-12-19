@@ -1,6 +1,6 @@
-# Vireo
+# vhand
 
-Vireo is an AI agent marketplace and portfolio manager for **paper trading** and **Robinhood Chain testnet**. Real-money automated execution is hard-disabled in source. Setting `REAL_MONEY_EXECUTION=true` is ignored.
+vhand is an AI agent marketplace and portfolio manager for **paper trading** and **Robinhood Chain testnet**. Real-money automated execution is hard-disabled in source. Setting `REAL_MONEY_EXECUTION=true` is ignored.
 
 The product mark is the supplied green check logo. It is stored unchanged at `frontend/public/logo.jpg` and `frontend/public/favicon.jpg`.
 
@@ -16,7 +16,7 @@ The product mark is the supplied green check logo. It is stored unchanged at `fr
 
 Flow: market data → strategy proposal → deterministic risk checks → paper or testnet-simulated fill → portfolio update → execution log.
 
-If `DATABASE_URL` is unset, the API uses SQLite at `backend/data/vireo.db`. PostgreSQL is used when `DATABASE_URL` is set. Private keys and seed phrases are never stored.
+If `DATABASE_URL` is unset, the API uses SQLite at `backend/data/vhand.db`. PostgreSQL is used when `DATABASE_URL` is set. Private keys and seed phrases are never stored.
 
 ## Local setup
 
@@ -39,9 +39,9 @@ Open `http://localhost:5173`.
 
 Local demo accounts, created only when the database is empty and demo seeding is enabled:
 
-- `demo@vireo.app` / `DemoPaper123!`
-- `dev@vireo.app` / `DevPaper123!`
-- `admin@vireo.app` / `AdminPaper123!`
+- `demo@vhand.app` / `DemoPaper123!`
+- `dev@vhand.app` / `DevPaper123!`
+- `admin@vhand.app` / `AdminPaper123!`
 
 A unified preview can be served by the API after both builds:
 

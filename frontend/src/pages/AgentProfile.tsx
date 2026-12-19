@@ -197,8 +197,8 @@ export function AgentProfilePage({ publicView = false }: { publicView?: boolean 
     return (
       <div className="min-h-screen bg-canvas px-4 py-6">
         <Link to="/" className="mb-4 inline-flex items-center gap-2">
-          <img src="/logo.jpg" alt="Vireo" className="h-8 w-8 object-contain" />
-          <span className="font-semibold">Vireo</span>
+          <img src="/logo.jpg" alt="vhand" className="h-8 w-8 object-contain" />
+          <span className="font-semibold">vhand</span>
         </Link>
         {body}
       </div>

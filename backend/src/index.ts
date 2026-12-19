@@ -29,7 +29,7 @@ async function main() {
   });
 
   server.listen(config.port, '0.0.0.0', () => {
-    console.log(`Vireo backend listening on ${config.port}. Real-money execution is disabled.`);
+    console.log(`vhand backend listening on ${config.port}. Real-money execution is disabled.`);
   });
 
   seedIfEmpty()

@@ -26,7 +26,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
 
   async function refresh() {
-    if (!localStorage.getItem('vireo_token')) {
+    if (!localStorage.getItem('vhand_token')) {
       setUser(null);
       setLoading(false);
       return;
@@ -35,7 +35,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const data = await api<{ user: User }>('/api/auth/me');
       setUser(data.user);
     } catch {
-      localStorage.removeItem('vireo_token');
+      localStorage.removeItem('vhand_token');
       setUser(null);
     } finally {
       setLoading(false);
@@ -52,7 +52,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       loading,
       refresh,
       logout: () => {
-        localStorage.removeItem('vireo_token');
+        localStorage.removeItem('vhand_token');
         setUser(null);
       },
       login: async (email, password) => {
@@ -60,7 +60,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           method: 'POST',
           body: JSON.stringify({ email, password }),
         });
-        localStorage.setItem('vireo_token', data.token);
+        localStorage.setItem('vhand_token', data.token);
         setUser(data.user);
       },
       register: async (email, password, displayName) => {
@@ -68,12 +68,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           method: 'POST',
           body: JSON.stringify({ email, password, displayName }),
         });
-        localStorage.setItem('vireo_token', data.token);
+        localStorage.setItem('vhand_token', data.token);
         setUser(data.user);
       },
       demo: async () => {
         const data = await api<{ token: string; user: User }>('/api/auth/demo', { method: 'POST' });
-        localStorage.setItem('vireo_token', data.token);
+        localStorage.setItem('vhand_token', data.token);
         setUser(data.user);
       },
     }),

@@ -55,7 +55,7 @@ contract MockEntryPoint {
     }
 }
 
-contract VireoContractsTest {
+contract VhandContractsTest {
     Vm internal constant vm = Vm(0x7109709ECfa91a80626fF3989D68f67F5b1DD12D);
 
     uint256 internal ownerKey = 0xA11CE;

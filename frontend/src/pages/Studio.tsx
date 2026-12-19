@@ -46,7 +46,7 @@ export function StudioPage() {
     const spec = mode === 'advanced' ? JSON.parse(specText) : undefined;
     return {
       name,
-      description: 'Created in the Vireo studio. Declarative rules only.',
+      description: 'Created in the vhand studio. Declarative rules only.',
       category,
       template: mode === 'advanced' ? 'custom' : template,
       symbols: mode === 'advanced' ? [String(spec.symbol || symbolList[0])] : symbolList,

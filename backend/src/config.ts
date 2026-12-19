@@ -7,7 +7,7 @@ export const config = {
   port: Number(process.env.PORT || 4000),
   jwtSecret: process.env.JWT_SECRET || 'dev-only-change-me',
   databaseUrl: process.env.DATABASE_URL || '',
-  sqlitePath: process.env.SQLITE_PATH || path.join(process.cwd(), 'data', 'vireo.db'),
+  sqlitePath: process.env.SQLITE_PATH || path.join(process.cwd(), 'data', 'vhand.db'),
   quantUrl: process.env.QUANT_ENGINE_URL || process.env.QUANT_URL || 'http://127.0.0.1:8000',
   quantApiKey: process.env.QUANT_API_KEY || 'dev-quant-key',
   corsOrigin: process.env.CORS_ORIGIN || 'http://localhost:5173',

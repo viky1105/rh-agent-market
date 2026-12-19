@@ -49,9 +49,9 @@ export function Layout() {
     <div className="min-h-screen bg-canvas">
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 border-r border-line bg-white lg:flex lg:flex-col">
         <NavLink to="/" className="flex items-center gap-3 px-5 py-5">
-          <img src="/logo.jpg" alt="Vireo" className="h-9 w-9 rounded-lg object-contain" />
+          <img src="/logo.jpg" alt="vhand" className="h-9 w-9 rounded-lg object-contain" />
           <div>
-            <div className="text-sm font-semibold text-ink">Vireo</div>
+            <div className="text-sm font-semibold text-ink">vhand</div>
             <div className="text-xs text-mute">Paper trading</div>
           </div>
         </NavLink>
@@ -90,8 +90,8 @@ export function Layout() {
       <div className="lg:pl-64">
         <header className="sticky top-0 z-20 flex items-center justify-between border-b border-line bg-white px-4 py-3 lg:hidden">
           <NavLink to="/app" className="flex items-center gap-2">
-            <img src="/logo.jpg" alt="Vireo" className="h-8 w-8 object-contain" />
-            <span className="text-sm font-semibold">Vireo</span>
+            <img src="/logo.jpg" alt="vhand" className="h-8 w-8 object-contain" />
+            <span className="text-sm font-semibold">vhand</span>
           </NavLink>
           <button className="rounded-full border border-line p-2" onClick={() => setOpen(true)} aria-label="Open menu">
             <Menu size={18} />

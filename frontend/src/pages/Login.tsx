@@ -6,7 +6,7 @@ export function LoginPage() {
   const { login, register, demo } = useAuth();
   const navigate = useNavigate();
   const [mode, setMode] = useState<'login' | 'register'>('login');
-  const [email, setEmail] = useState('demo@vireo.app');
+  const [email, setEmail] = useState('demo@vhand.app');
   const [password, setPassword] = useState('DemoPaper123!');
   const [displayName, setDisplayName] = useState('');
   const [error, setError] = useState('');
@@ -31,8 +31,8 @@ export function LoginPage() {
     <div className="flex min-h-screen items-center justify-center bg-canvas px-4">
       <form onSubmit={onSubmit} className="card w-full max-w-md">
         <Link to="/" className="mb-6 flex items-center gap-3">
-          <img src="/logo.jpg" alt="Vireo" className="h-10 w-10 object-contain" />
-          <span className="font-semibold">Vireo</span>
+          <img src="/logo.jpg" alt="vhand" className="h-10 w-10 object-contain" />
+          <span className="font-semibold">vhand</span>
         </Link>
         <h1 className="text-2xl font-semibold">{mode === 'login' ? 'Sign in' : 'Create account'}</h1>
         <p className="mt-1 text-sm text-mute">Paper workspace. No real funds move from this screen.</p>
@@ -76,7 +76,7 @@ export function LoginPage() {
         <button type="button" className="mt-4 text-sm text-brand" onClick={() => setMode(mode === 'login' ? 'register' : 'login')}>
           {mode === 'login' ? 'Need an account?' : 'Already registered?'}
         </button>
-        <p className="mt-4 text-xs text-mute">Local demo: demo@vireo.app / DemoPaper123!</p>
+        <p className="mt-4 text-xs text-mute">Local demo: demo@vhand.app / DemoPaper123!</p>
       </form>
     </div>
   );

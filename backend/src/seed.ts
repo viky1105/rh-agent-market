@@ -26,15 +26,15 @@ export async function seedIfEmpty() {
   const password = await bcrypt.hash(config.demoPassword, 10);
   const demo = await db.run(
     'insert into users (email, password_hash, role, display_name, emergency_stop, created_at, updated_at) values (?, ?, ?, ?, 0, ?, ?)',
-    ['demo@vireo.app', password, 'user', 'Demo Trader', stamp, stamp],
+    ['demo@vhand.app', password, 'user', 'Demo Trader', stamp, stamp],
   );
   const developer = await db.run(
     'insert into users (email, password_hash, role, display_name, emergency_stop, created_at, updated_at) values (?, ?, ?, ?, 0, ?, ?)',
-    ['dev@vireo.app', await bcrypt.hash('DevPaper123!', 10), 'developer', 'Demo Developer', stamp, stamp],
+    ['dev@vhand.app', await bcrypt.hash('DevPaper123!', 10), 'developer', 'Demo Developer', stamp, stamp],
   );
   await db.run(
     'insert into users (email, password_hash, role, display_name, emergency_stop, created_at, updated_at) values (?, ?, ?, ?, 0, ?, ?)',
-    ['admin@vireo.app', await bcrypt.hash('AdminPaper123!', 10), 'admin', 'Demo Admin', stamp, stamp],
+    ['admin@vhand.app', await bcrypt.hash('AdminPaper123!', 10), 'admin', 'Demo Admin', stamp, stamp],
   );
   for (const userId of [demo.id, developer.id]) {
     await db.run(

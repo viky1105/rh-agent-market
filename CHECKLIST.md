@@ -1,4 +1,4 @@
-# Vireo completion checklist
+# vhand completion checklist
 
 ## Brand and interface
 - [x] Original logo copied to `frontend/public/logo.jpg` and `frontend/public/favicon.jpg`

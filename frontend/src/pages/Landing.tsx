@@ -28,8 +28,8 @@ export function LandingPage() {
     <div className="min-h-screen bg-white">
       <header className="mx-auto flex max-w-6xl items-center justify-between px-5 py-5">
         <Link to="/" className="flex items-center gap-3">
-          <img src="/logo.jpg" alt="Vireo" className="h-10 w-10 object-contain" />
-          <span className="text-lg font-semibold">Vireo</span>
+          <img src="/logo.jpg" alt="vhand" className="h-10 w-10 object-contain" />
+          <span className="text-lg font-semibold">vhand</span>
         </Link>
         <div className="flex items-center gap-3">
           <Link to="/login" className="text-sm font-medium text-mute hover:text-ink">
@@ -58,7 +58,7 @@ export function LandingPage() {
           </div>
         </motion.div>
         <div className="card">
-          <img src="/logo.jpg" alt="Vireo mark" className="mx-auto h-40 w-40 object-contain" />
+          <img src="/logo.jpg" alt="vhand mark" className="mx-auto h-40 w-40 object-contain" />
           <p className="mt-4 text-center text-sm text-mute">
             Agents propose trades. A deterministic risk engine decides whether a paper or testnet order may proceed. Agents cannot withdraw funds.
           </p>

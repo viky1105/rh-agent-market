@@ -11,7 +11,7 @@ export class ApiError extends Error {
 }
 
 export function token(): string | null {
-  return localStorage.getItem('vireo_token');
+  return localStorage.getItem('vhand_token');
 }
 
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {

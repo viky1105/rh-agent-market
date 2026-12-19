@@ -222,7 +222,7 @@ export function createApp() {
   app.get('/health', (_req, res) => {
     res.json({
       status: 'ok',
-      service: 'vireo-backend',
+      service: 'vhand-backend',
       realMoney: REAL_MONEY_EXECUTION_ENABLED,
       paperTrading: true,
       chain: { testnet: 46630, mainnet: 4663 },
@@ -319,7 +319,7 @@ export function createApp() {
     asyncHandler(async (_req, res) => {
       if (!config.seedDemo) return res.status(404).json({ error: 'Demo login is disabled' });
       const db = await getDb();
-      const user = await db.get<Record<string, unknown>>('select * from users where email = ?', ['demo@vireo.app']);
+      const user = await db.get<Record<string, unknown>>('select * from users where email = ?', ['demo@vhand.app']);
       if (!user) return res.status(503).json({ error: 'Demo workspace is still seeding' });
       res.json({ token: sign({ id: Number(user.id), email: String(user.email), role: String(user.role) }), user: publicUser(user) });
     }),
@@ -339,7 +339,7 @@ export function createApp() {
         expires,
         nowIso(),
       ]);
-      const message = `Vireo wants you to sign in with your wallet\nAddress: ${body.address}\nNonce: ${nonce}\nChain ID: 46630`;
+      const message = `vhand wants you to sign in with your wallet\nAddress: ${body.address}\nNonce: ${nonce}\nChain ID: 46630`;
       res.json({ nonce, message, expiresAt: expires });
     }),
   );
@@ -363,7 +363,7 @@ export function createApp() {
       if (!row || flag(row.used) || Date.parse(String(row.expires_at)) < Date.now()) {
         return res.status(401).json({ error: 'Nonce is invalid or expired' });
       }
-      const message = `Vireo wants you to sign in with your wallet\nAddress: ${body.address}\nNonce: ${body.nonce}\nChain ID: 46630`;
+      const message = `vhand wants you to sign in with your wallet\nAddress: ${body.address}\nNonce: ${body.nonce}\nChain ID: 46630`;
       let recovered = '';
       try {
         recovered = verifyMessage(message, body.signature);
@@ -372,7 +372,7 @@ export function createApp() {
       }
       if (recovered.toLowerCase() !== body.address.toLowerCase()) return res.status(401).json({ error: 'Signature does not match address' });
       await db.run('update auth_nonces set used = 1 where id = ?', [Number(row.id)]);
-      const email = `${body.address.toLowerCase()}@wallet.vireo.local`;
+      const email = `${body.address.toLowerCase()}@wallet.vhand.local`;
       let user = await db.get<Record<string, unknown>>('select * from users where email = ?', [email]);
       if (!user) {
         const stamp = nowIso();
@@ -1339,7 +1339,7 @@ export function createApp() {
     requireRole('developer', 'admin'),
     asyncHandler(async (req, res) => {
       const body = z.object({ name: z.string().min(2).max(60) }).parse(req.body);
-      const secret = `vireo_${crypto.randomBytes(24).toString('hex')}`;
+      const secret = `vhand_${crypto.randomBytes(24).toString('hex')}`;
       const db = await getDb();
       const created = await db.run(
         'insert into api_keys (user_id, name, prefix, key_hash, revoked, created_at) values (?, ?, ?, ?, 0, ?)',

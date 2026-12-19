@@ -22,7 +22,7 @@ from .backtest import run_splits
 
 API_KEY = os.environ.get("QUANT_API_KEY", "dev-quant-key")
 
-app = FastAPI(title="Vireo Quant Engine", version=__version__)
+app = FastAPI(title="vhand Quant Engine", version=__version__)
 
 
 def require_key(x_quant_api_key: str = Header(default="")) -> None:
