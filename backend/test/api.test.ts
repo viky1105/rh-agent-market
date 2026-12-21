@@ -41,6 +41,44 @@ describe('api', () => {
     expect(denied.status).toBe(401);
   });
 
+  it('reports early access mode and records waitlist handles', async () => {
+    const previous = process.env.EARLY_ACCESS_MODE;
+    delete process.env.EARLY_ACCESS_MODE;
+    const off = await request(app).get('/api/config');
+    expect(off.status).toBe(200);
+    expect(off.body.earlyAccessMode).toBe(false);
+    process.env.EARLY_ACCESS_MODE = 'true';
+    const on = await request(app).get('/api/config');
+    expect(on.body.earlyAccessMode).toBe(true);
+    if (previous === undefined) delete process.env.EARLY_ACCESS_MODE;
+    else process.env.EARLY_ACCESS_MODE = previous;
+
+    const created = await request(app).post('/api/early-access').send({ xHandle: '@Victor_Wait', followedX: false });
+    expect(created.status).toBe(201);
+    expect(created.body).toEqual({ ok: true, alreadyRegistered: false, xHandle: 'victor_wait' });
+
+    const duplicate = await request(app).post('/api/early-access').send({ xHandle: 'VICTOR_WAIT', followedX: true });
+    expect(duplicate.status).toBe(200);
+    expect(duplicate.body).toEqual({ ok: true, alreadyRegistered: true, xHandle: 'victor_wait' });
+
+    const db = await getDb();
+    const row = await db.get<{ x_handle: string; followed_x: number }>('select x_handle, followed_x from early_access_waitlist where x_handle = ?', [
+      'victor_wait',
+    ]);
+    expect(row?.x_handle).toBe('victor_wait');
+    expect(Number(row?.followed_x)).toBe(1);
+
+    const invalid = await request(app).post('/api/early-access').send({ xHandle: 'bad-handle!' });
+    expect(invalid.status).toBe(400);
+    expect(invalid.body.error).toMatch(/valid X handle/i);
+
+    const tooLong = await request(app).post('/api/early-access').send({ xHandle: 'a'.repeat(16) });
+    expect(tooLong.status).toBe(400);
+
+    const hidden = await request(app).get('/api/early-access');
+    expect(hidden.status).toBe(404);
+  });
+
   it('disables email login and signs wallets in with a nonce', async () => {
     const emailLogin = await request(app).post('/api/auth/login').send({ email: 'user@example.com', password: 'password123' });
     expect(emailLogin.status).toBe(410);

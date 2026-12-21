@@ -377,6 +377,14 @@ create table if not exists platform_settings (
   updated_at text not null
 );
 
+create table if not exists early_access_waitlist (
+  id text primary key,
+  x_handle text not null unique,
+  followed_x integer not null default 0,
+  source text not null default 'vhand.xyz',
+  created_at text not null
+);
+
 create table if not exists api_keys (
   id integer primary key autoincrement,
   user_id integer not null references users(id) on delete cascade,

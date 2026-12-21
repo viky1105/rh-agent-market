@@ -2,13 +2,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import Database from 'better-sqlite3';
 import { Pool, types } from 'pg';
-import { config, postgresMigrationPath, sqliteSchemaPath } from './config';
+import { config, postgresEarlyAccessMigrationPath, postgresMigrationPath, sqliteSchemaPath } from './config';
 
 types.setTypeParser(1184, (value) => value);
 types.setTypeParser(1114, (value) => value);
 types.setTypeParser(1700, (value) => value);
 
-export type SqlParam = string | number | null;
+export type SqlParam = string | number | boolean | null;
 
 export interface Db {
   dialect: 'sqlite' | 'postgres';
@@ -88,6 +88,11 @@ async function openPostgres(url: string): Promise<Db> {
   const existing = await pool.query(`select to_regclass('public.users') as name`);
   if (!existing.rows[0]?.name) {
     const migration = fs.readFileSync(postgresMigrationPath(), 'utf8');
+    await pool.query(migration);
+  }
+  const waitlist = await pool.query(`select to_regclass('public.early_access_waitlist') as name`);
+  if (!waitlist.rows[0]?.name) {
+    const migration = fs.readFileSync(postgresEarlyAccessMigrationPath(), 'utf8');
     await pool.query(migration);
   }
   return {

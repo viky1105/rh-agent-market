@@ -9,7 +9,7 @@ import helmet from 'helmet';
 import jwt from 'jsonwebtoken';
 import { legacyWalletEmails, normalizeAddress, recoverSigner, walletPlaceholderEmail, walletSignInMessage } from './walletAuth';
 import { z } from 'zod';
-import { config, REAL_MONEY_EXECUTION_ENABLED } from './config';
+import { config, earlyAccessModeEnabled, REAL_MONEY_EXECUTION_ENABLED } from './config';
 import { flag, getDb, json, nowIso, num } from './db';
 import { getCandles, getQuote, listSymbols } from './market';
 import { runOrchestrator } from './orchestrator';
@@ -345,10 +345,59 @@ export function createApp() {
       },
       mainnet: { chainId: 4663, rpcUrl: 'https://rpc.mainnet.chain.robinhood.com', execution: 'disabled' },
       categories: CATEGORIES,
+      earlyAccessMode: earlyAccessModeEnabled(),
     });
   });
 
   const authLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: true, legacyHeaders: false });
+  const earlyAccessLimit = rateLimit({ windowMs: 60_000, limit: 20, standardHeaders: true, legacyHeaders: false });
+
+  app.post(
+    '/api/early-access',
+    earlyAccessLimit,
+    asyncHandler(async (req, res) => {
+      const body = z
+        .object({
+          xHandle: z.string(),
+          followedX: z.boolean().optional(),
+        })
+        .parse(req.body ?? {});
+      const xHandle = body.xHandle.trim().replace(/^@+/, '').toLowerCase();
+      if (!/^[a-z0-9_]{1,15}$/.test(xHandle)) {
+        return res.status(400).json({ error: 'Enter a valid X handle using 1 to 15 letters, numbers, or underscores.' });
+      }
+      const followedX = body.followedX === true;
+      const db = await getDb();
+      const existing = await db.get<{ x_handle: string }>('select x_handle from early_access_waitlist where lower(x_handle) = ?', [xHandle]);
+      const markFollowed = async () => {
+        if (db.dialect === 'postgres') {
+          await db.run('update early_access_waitlist set followed_x = followed_x or ? where lower(x_handle) = ?', [followedX, xHandle]);
+        } else {
+          await db.run(
+            'update early_access_waitlist set followed_x = case when followed_x = 1 or ? = 1 then 1 else 0 end where lower(x_handle) = ?',
+            [followedX ? 1 : 0, xHandle],
+          );
+        }
+      };
+      if (existing) {
+        await markFollowed();
+        return res.json({ ok: true, alreadyRegistered: true, xHandle });
+      }
+      try {
+        await db.run(
+          'insert into early_access_waitlist (id, x_handle, followed_x, source, created_at) values (?, ?, ?, ?, ?)',
+          [crypto.randomUUID(), xHandle, db.dialect === 'postgres' ? followedX : followedX ? 1 : 0, 'vhand.xyz', nowIso()],
+        );
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        const code = typeof error === 'object' && error && 'code' in error ? String((error as { code?: string }).code) : '';
+        if (code !== '23505' && !/unique/i.test(message)) throw error;
+        await markFollowed();
+        return res.json({ ok: true, alreadyRegistered: true, xHandle });
+      }
+      res.status(201).json({ ok: true, alreadyRegistered: false, xHandle });
+    }),
+  );
 
   app.post('/api/auth/register', authLimit, (_req, res) => {
     res.status(410).json({ error: 'Email registration is disabled. Connect a wallet to create an account.' });

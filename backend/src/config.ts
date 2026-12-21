@@ -44,6 +44,19 @@ export function postgresMigrationPath(): string {
   return candidates.find((file) => fs.existsSync(file)) || candidates[0];
 }
 
+export function postgresEarlyAccessMigrationPath(): string {
+  if (process.env.POSTGRES_EARLY_ACCESS_MIGRATION_PATH) return process.env.POSTGRES_EARLY_ACCESS_MIGRATION_PATH;
+  const candidates = [
+    path.resolve(__dirname, '..', '..', 'supabase', 'migrations', '002_early_access_waitlist.sql'),
+    '/supabase/migrations/002_early_access_waitlist.sql',
+  ];
+  return candidates.find((file) => fs.existsSync(file)) || candidates[0];
+}
+
+export function earlyAccessModeEnabled(): boolean {
+  return process.env.EARLY_ACCESS_MODE === 'true';
+}
+
 export function assertProductionSecrets(): void {
   if (process.env.NODE_ENV !== 'production') return;
   if (!process.env.JWT_SECRET || process.env.JWT_SECRET === 'dev-only-change-me') {

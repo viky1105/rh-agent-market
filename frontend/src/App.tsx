@@ -1,8 +1,11 @@
+import { useEffect, useState } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
+import { api } from './api';
 import { useAuth } from './auth';
 import { Layout } from './components/Layout';
 import { LoadingState } from './components/ui';
 import { AccountPage } from './pages/Account';
+import { EarlyAccessPage } from './pages/EarlyAccess';
 import { AgentProfilePage } from './pages/AgentProfile';
 import { BacktestPage } from './pages/Backtest';
 import { DashboardPage } from './pages/Dashboard';
@@ -35,9 +38,30 @@ function Guard() {
 }
 
 export default function App() {
+  const [boot, setBoot] = useState<'loading' | 'early' | 'app' | 'error'>('loading');
+
+  useEffect(() => {
+    api<{ earlyAccessMode?: boolean }>('/api/config')
+      .then((data) => setBoot(data.earlyAccessMode ? 'early' : 'app'))
+      .catch(() => setBoot('error'));
+  }, []);
+
+  useEffect(() => {
+    if (boot === 'app') return;
+    const previous = document.body.style.background;
+    document.body.style.background = '#FFFFFF';
+    return () => {
+      document.body.style.background = previous;
+    };
+  }, [boot]);
+
+  if (boot === 'loading' || boot === 'error') return <div className="min-h-screen bg-[#FFFFFF]" aria-hidden="true" />;
+  if (boot === 'early') return <EarlyAccessPage />;
+
   return (
     <Routes>
       <Route path="/" element={<LandingPage />} />
+      <Route path="/early-access" element={<EarlyAccessPage />} />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/agents/:id" element={<AgentProfilePage publicView />} />
       <Route path="/app" element={<Guard />}>

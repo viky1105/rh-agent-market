@@ -13,6 +13,7 @@ The product mark is the supplied green check logo. It is stored unchanged at `fr
 | `quant-engine/` | FastAPI indicators, five strategy templates, backtests, declarative specs |
 | `contracts/` | Foundry smart accounts, session keys, mock tokens, Chainlink adapter |
 | `supabase/migrations/001_initial_schema.sql` | PostgreSQL schema, indexes, and row level security |
+| `supabase/migrations/002_early_access_waitlist.sql` | Early access waitlist table with row level security |
 
 Flow: market data → strategy proposal → deterministic risk checks → paper or testnet-simulated fill → portfolio update → execution log.
 
@@ -66,6 +67,7 @@ See `.env.example`.
 | `QUANT_URL` | Quant engine base URL. |
 | `QUANT_API_KEY` | Shared internal key sent as `X-Quant-Api-Key`. |
 | `SEED_DEMO` | `true` seeds the local demo workspace. |
+| `EARLY_ACCESS_MODE` | `true` serves only the early access waitlist. Unset or `false` serves the full app. `/early-access` stays available either way. |
 | `SENTRY_DSN` | Optional. The app runs without it. |
 | `REAL_MONEY_EXECUTION` | Ignored. Live execution stays off. |
 
@@ -102,7 +104,7 @@ cd frontend && npm run build
 ### Supabase
 
 1. Create a project.
-2. Run `supabase/migrations/001_initial_schema.sql` in the SQL editor.
+2. Run `supabase/migrations/001_initial_schema.sql` and `supabase/migrations/002_early_access_waitlist.sql` in the SQL editor.
 3. Copy the Postgres connection string into the API `DATABASE_URL`.
 4. The API uses a privileged database role. Row level security still protects the public Data API: anonymous and signed-in clients can read permitted rows and cannot write through those policies.
 
@@ -117,8 +119,8 @@ The lowest-cost layout is two services. The API image builds the frontend and se
    - Required: `DATABASE_URL`, `JWT_SECRET`, `QUANT_API_KEY`, `QUANT_ENGINE_URL`
    - Also accepted: `QUANT_URL` as an alias for `QUANT_ENGINE_URL`
    - Recommended: `CORS_ORIGIN` set to the public API origin, `NODE_ENV=production`
-   - Optional: `SUPABASE_URL` (documentation only; the API connects with `DATABASE_URL`), `SEED_DEMO=true` on the first boot if the marketplace should be seeded, `SENTRY_DSN`, `PORT`
-3. Apply `supabase/migrations/001_initial_schema.sql` before or during the first API boot. If `users` is missing, the API applies that file itself.
+   - Optional: `SUPABASE_URL` (documentation only; the API connects with `DATABASE_URL`), `SEED_DEMO=true` on the first boot if the marketplace should be seeded, `EARLY_ACCESS_MODE=true` to show only the waitlist, `SENTRY_DSN`, `PORT`
+3. Apply `supabase/migrations/001_initial_schema.sql` and `supabase/migrations/002_early_access_waitlist.sql` before or during the first API boot. If `users` is missing, the API applies the initial schema itself. If `early_access_waitlist` is missing, the API applies the waitlist migration itself.
 4. Optional frontend service. Root directory `frontend`. Health check `/health`. Only needed if the UI is hosted separately.
    - Build-time: `VITE_API_URL` set to the public API origin
    - API `CORS_ORIGIN` must then include the frontend origin
